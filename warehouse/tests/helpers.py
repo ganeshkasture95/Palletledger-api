@@ -1,3 +1,5 @@
+from datetime import timedelta
+
 from django.utils import timezone
 
 from accounts.tests.helpers import ApiTestCase
@@ -37,6 +39,10 @@ class WarehouseTestCase(ApiTestCase):
 
     def place(self, code: str, number: str, barcode: str | None = None, loaded_at=None, unloaded_at=None) -> Pallet:
         """Put a pallet straight into the DB (for read-side tests)."""
+        if loaded_at is None:
+            # If an unload time is given, load an hour before it. Otherwise "now" could land a few
+            # microseconds AFTER the unload time and (rightly) violate pallet_unload_after_load.
+            loaded_at = unloaded_at - timedelta(hours=1) if unloaded_at is not None else timezone.now()
         pallet = Pallet.objects.create(
             pallet_number=number,
             barcode=barcode or f"BC{number.replace('-', '')}",
@@ -44,7 +50,7 @@ class WarehouseTestCase(ApiTestCase):
             quantity=10,
             location=Location.objects.get(code=code),
             loaded_by=self.tech,
-            loaded_at=loaded_at or timezone.now(),
+            loaded_at=loaded_at,
         )
         if unloaded_at is not None:
             Pallet.objects.filter(pk=pallet.pk).update(

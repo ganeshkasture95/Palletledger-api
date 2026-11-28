@@ -45,6 +45,12 @@ if not SECRET_KEY:
 
 ALLOWED_HOSTS = env_list("DJANGO_ALLOWED_HOSTS", "127.0.0.1,localhost")
 
+# Render sets this to the service's public hostname (e.g. palletledger-api.onrender.com).
+# Trusting it automatically removes one manual setting that is easy to get wrong.
+RENDER_EXTERNAL_HOSTNAME = os.getenv("RENDER_EXTERNAL_HOSTNAME", "").strip()
+if RENDER_EXTERNAL_HOSTNAME and RENDER_EXTERNAL_HOSTNAME not in ALLOWED_HOSTS:
+    ALLOWED_HOSTS.append(RENDER_EXTERNAL_HOSTNAME)
+
 
 # --- Applications ------------------------------------------------------------
 INSTALLED_APPS = [
@@ -139,7 +145,9 @@ REST_FRAMEWORK = {
 # Normalised: "http://127.0.0.1:5173/" -> "http://127.0.0.1:5173" (+ its localhost twin).
 # Without this, a trailing slash in the evaluator's {ui_url} would stop the API from starting.
 CORS_ALLOWED_ORIGINS = normalize_origins(env_list("CORS_ALLOWED_ORIGINS", "http://127.0.0.1:5173"))
-CSRF_TRUSTED_ORIGINS = normalize_origins(env_list("CSRF_TRUSTED_ORIGINS"))
+CSRF_TRUSTED_ORIGINS = normalize_origins(
+    env_list("CSRF_TRUSTED_ORIGINS") + ([f"https://{RENDER_EXTERNAL_HOSTNAME}"] if RENDER_EXTERNAL_HOSTNAME else [])
+)  # (only the Django admin uses CSRF; the API uses tokens)
 
 
 # --- Time ----------------------------------------------------------------------
@@ -175,7 +183,25 @@ STORAGES = {
 if IS_PRODUCTION:
     SECURE_PROXY_SSL_HEADER = ("HTTP_X_FORWARDED_PROTO", "https")
     SECURE_SSL_REDIRECT = os.getenv("DJANGO_SECURE_SSL_REDIRECT", "1") == "1"
+    # The host's health check may call plain HTTP internally; a 301 there could mark us unhealthy.
+    SECURE_REDIRECT_EXEMPT = [r"^health/$"]
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
     SECURE_HSTS_SECONDS = 3600
     SECURE_CONTENT_TYPE_NOSNIFF = True
+
+
+# --- Logging ---------------------------------------------------------------------------
+# Hosts show stdout/stderr. Without this, errors (with tracebacks) would be invisible in production.
+LOGGING = {
+    "version": 1,
+    "disable_existing_loggers": False,
+    "formatters": {"plain": {"format": "%(asctime)s %(levelname)s %(name)s: %(message)s"}},
+    "handlers": {"console": {"class": "logging.StreamHandler", "formatter": "plain"}},
+    "root": {"handlers": ["console"], "level": "WARNING"},
+    "loggers": {
+        "django": {"handlers": ["console"], "level": os.getenv("DJANGO_LOG_LEVEL", "INFO"), "propagate": False},
+        # 4xx (403, 409, ...) are normal business answers; only real server errors (5xx) are logged.
+        "django.request": {"handlers": ["console"], "level": "ERROR", "propagate": False},
+    },
+}

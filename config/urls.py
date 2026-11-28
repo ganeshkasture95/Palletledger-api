@@ -16,3 +16,6 @@ urlpatterns = [
     path("api/", include("accounts.urls")),
     path("api/", include("warehouse.urls")),
 ]
+
+# Unexpected server errors return JSON in the API's error shape (only used when DEBUG is off).
+handler500 = "config.views.server_error"

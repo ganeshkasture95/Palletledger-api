@@ -165,7 +165,15 @@ class MovementAndShuttleConstraintTests(TestCase):
         )
 
     def test_unknown_movement_type_is_rejected(self):
+        # "MOVE" fits the 6-char column, so this exercises the CHECK constraint on every DB.
+        # (A longer value is rejected by Postgres for its length first; SQLite ignores lengths.)
         with self.assertRaises(IntegrityError), transaction.atomic():
+            Movement.objects.create(type="MOVE", pallet=self.pallet, location=self.c3, performed_by=self.tech)
+
+    def test_overlong_values_are_rejected_by_postgres_lengths_or_the_check(self):
+        from django.db import DataError
+
+        with self.assertRaises((IntegrityError, DataError)), transaction.atomic():
             Movement.objects.create(type="TELEPORT", pallet=self.pallet, location=self.c3, performed_by=self.tech)
 
     def test_battery_above_100_is_rejected(self):

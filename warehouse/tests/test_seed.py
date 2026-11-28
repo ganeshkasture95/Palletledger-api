@@ -6,6 +6,7 @@ from unittest import mock
 
 from django.core.management import call_command
 from django.core.management.base import CommandError
+from django.test import override_settings
 from django.utils import timezone
 from rest_framework.authtoken.models import Token
 
@@ -149,6 +150,9 @@ class IdempotenceTests(SeedTestCase):
         self.assertIn("left untouched", out)
 
 
+# reset_demo is (by design) refused in production mode. These tests describe the local/evaluation
+# environment, so they state that explicitly; otherwise they fail when the suite runs on Postgres.
+@override_settings(IS_PRODUCTION=False)
 class SampleHistoryTests(SeedTestCase):
     def test_history_is_consistent_and_entirely_in_the_past(self):
         self.seed()
@@ -209,6 +213,7 @@ class ShuttleSeedTests(SeedTestCase):
         self.assertIsNotNone(res.json()["last_operation_at"])
 
 
+@override_settings(IS_PRODUCTION=False)
 class ResetDemoTests(SeedTestCase):
     def reset(self, **env):
         with demo_env(**env):
