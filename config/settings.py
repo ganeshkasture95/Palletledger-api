@@ -11,6 +11,8 @@ from pathlib import Path
 
 import dj_database_url
 
+from config.origins import normalize_origins
+
 BASE_DIR = Path(__file__).resolve().parent.parent
 
 # Optional local convenience: read a .env file if present. Real environment variables
@@ -134,8 +136,10 @@ REST_FRAMEWORK = {
 
 
 # --- CORS ----------------------------------------------------------------------
-CORS_ALLOWED_ORIGINS = env_list("CORS_ALLOWED_ORIGINS", "http://127.0.0.1:5173,http://localhost:5173")
-CSRF_TRUSTED_ORIGINS = env_list("CSRF_TRUSTED_ORIGINS")
+# Normalised: "http://127.0.0.1:5173/" -> "http://127.0.0.1:5173" (+ its localhost twin).
+# Without this, a trailing slash in the evaluator's {ui_url} would stop the API from starting.
+CORS_ALLOWED_ORIGINS = normalize_origins(env_list("CORS_ALLOWED_ORIGINS", "http://127.0.0.1:5173"))
+CSRF_TRUSTED_ORIGINS = normalize_origins(env_list("CSRF_TRUSTED_ORIGINS"))
 
 
 # --- Time ----------------------------------------------------------------------
