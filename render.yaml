@@ -21,7 +21,7 @@ services:
         sync: false
       - key: DJANGO_SECRET_KEY
         sync: false
-      - key: CORS_ALLOWED_ORIGINS # the Vercel UI origin, e.g. https://palletledger-ui.vercel.app
+      - key: CORS_ALLOWED_ORIGINS # the Vercel UI origin, e.g. https://palletledger-web.vercel.app
         sync: false
       - key: EVAL_ADMIN_USERNAME
         value: demo_admin
