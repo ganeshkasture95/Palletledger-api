@@ -1,0 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Local data & secrets
+*.sqlite3
+*.sqlite3-journal
+.env
+.env.*
+!.env.example
+
+# Build output
+staticfiles/
+
+# Tooling
+.pytest_cache/
+.coverage
+htmlcov/
+.idea/
+.vscode/

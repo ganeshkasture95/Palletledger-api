@@ -1,0 +1,16 @@
+from django.contrib import admin
+from django.db import connection
+from django.http import JsonResponse
+from django.urls import path
+
+
+def health(request):
+    """Readiness probe for the evaluator and the host: no auth, checks the DB connection."""
+    connection.ensure_connection()
+    return JsonResponse({"status": "ok"})
+
+
+urlpatterns = [
+    path("health/", health, name="health"),
+    path("admin/", admin.site.urls),
+]
