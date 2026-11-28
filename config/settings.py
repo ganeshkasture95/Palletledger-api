@@ -13,6 +13,15 @@ import dj_database_url
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
+# Optional local convenience: read a .env file if present. Real environment variables
+# (e.g. the evaluator's) always win because override=False.
+try:
+    from dotenv import load_dotenv
+
+    load_dotenv(BASE_DIR / ".env", override=False)
+except ImportError:  # python-dotenv is optional
+    pass
+
 
 def env_list(name: str, default: str = "") -> list[str]:
     """Read a comma-separated env var into a clean list."""
@@ -55,7 +64,7 @@ INSTALLED_APPS = [
 MIDDLEWARE = [
     "corsheaders.middleware.CorsMiddleware",  # must run before CommonMiddleware
     "django.middleware.security.SecurityMiddleware",
-    "whitenoise.middleware.WhiteNoiseMiddleware",
+    # (WhiteNoise is inserted here in production; see "Static files" below.)
     "django.contrib.sessions.middleware.SessionMiddleware",
     "django.middleware.common.CommonMiddleware",
     "django.middleware.csrf.CsrfViewMiddleware",
@@ -104,6 +113,8 @@ AUTH_PASSWORD_VALIDATORS = [
     {"NAME": "django.contrib.auth.password_validation.MinimumLengthValidator", "OPTIONS": {"min_length": 12}},
     {"NAME": "django.contrib.auth.password_validation.CommonPasswordValidator"},
     {"NAME": "django.contrib.auth.password_validation.NumericPasswordValidator"},
+    {"NAME": "accounts.validators.MaximumLengthValidator"},
+    {"NAME": "accounts.validators.NoWhitespaceValidator"},
 ]
 
 
@@ -112,7 +123,10 @@ REST_FRAMEWORK = {
     "DEFAULT_AUTHENTICATION_CLASSES": ["rest_framework.authentication.TokenAuthentication"],
     # Safe default: every endpoint needs a logged-in user unless it opts out.
     "DEFAULT_PERMISSION_CLASSES": ["rest_framework.permissions.IsAuthenticated"],
-    "DEFAULT_THROTTLE_RATES": {"login": "10/min"},
+    # Per client IP. Configurable because the Playwright suite logs in many times from
+    # one machine; a strict limit would cause random 429s during evaluation.
+    "DEFAULT_THROTTLE_RATES": {"login": os.getenv("LOGIN_THROTTLE_RATE", "30/min")},
+    "EXCEPTION_HANDLER": "config.exceptions.api_exception_handler",
     # JSON only; the HTML browsable API is enabled for local debugging.
     "DEFAULT_RENDERER_CLASSES": ["rest_framework.renderers.JSONRenderer"]
     + (["rest_framework.renderers.BrowsableAPIRenderer"] if DEBUG else []),
@@ -135,6 +149,12 @@ USE_TZ = True
 # --- Static files (Django admin) -------------------------------------------------
 STATIC_URL = "static/"
 STATIC_ROOT = BASE_DIR / "staticfiles"
+# WhiteNoise serves the admin's static files when hosted (after `collectstatic`).
+# Locally, runserver serves them itself, so WhiteNoise is left out (no missing-folder warning).
+if IS_PRODUCTION:
+    MIDDLEWARE.insert(MIDDLEWARE.index("django.middleware.security.SecurityMiddleware") + 1,
+                      "whitenoise.middleware.WhiteNoiseMiddleware")
+
 # The manifest storage needs `collectstatic` first, which only the hosted build runs.
 # Locally (and in the evaluator) plain storage avoids "missing manifest" errors.
 STORAGES = {

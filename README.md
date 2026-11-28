@@ -15,7 +15,7 @@ Django REST Framework API for **PalletLedger**, a warehouse management system (t
 python -m venv .venv
 # Windows: .venv\Scripts\activate    macOS/Linux: source .venv/bin/activate
 pip install -r requirements.txt
-cp .env.example .env        # optional; or export the variables in your shell
+cp .env.example .env        # optional: loaded automatically; real env vars take priority
 python manage.py migrate --noinput
 python manage.py runserver 127.0.0.1:8000 --noreload
 ```
@@ -33,6 +33,7 @@ Readiness check: `GET /health/` returns `{"status": "ok"}` without authenticatio
 | `DJANGO_ALLOWED_HOSTS` | Comma-separated hosts | `127.0.0.1,localhost` |
 | `CORS_ALLOWED_ORIGINS` | Comma-separated UI origins | `http://127.0.0.1:5173,http://localhost:5173` |
 | `EVAL_*_USERNAME` / `EVAL_*_PASSWORD` | Demo accounts for ADMIN, AUDITOR, TECHNICIAN | unset |
+| `LOGIN_THROTTLE_RATE` | Login attempts allowed per client IP | `30/min` |
 
 ## Scaffolding attribution
 
