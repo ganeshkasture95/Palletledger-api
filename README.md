@@ -1,8 +1,10 @@
 # PalletLedger — API
 
-Django REST Framework API for **PalletLedger**, a warehouse management system (take-home assessment). The primary documentation (design, AI usage, test results) lives in the UI repository's README.
+Django REST Framework API for **PalletLedger**, a warehouse management system (take-home assessment).
 
-> **Status:** starter scaffold. Setup steps below are final; features are in progress.
+**Primary documentation** (overview, hosted URLs, test results, design, AI usage) is in the UI repository: [README](https://github.com/ganeshkasture95/Palletledger-ui#readme) · [DESIGN.md](https://github.com/ganeshkasture95/Palletledger-ui/blob/main/DESIGN.md) · [AI_USAGE.md](https://github.com/ganeshkasture95/Palletledger-ui/blob/main/AI_USAGE.md)
+
+**Hosted API:** https://palletledger-api.onrender.com (free plan: the first request after ~15 min idle can take about a minute).
 
 ## Requirements
 
@@ -50,6 +52,44 @@ Repeating the seed never duplicates accounts and never deletes anything.
 | `CORS_ALLOWED_ORIGINS` | Comma-separated UI origins. Normalised: trailing `/` or path removed, and `localhost` ⇄ `127.0.0.1` twins allowed | `http://127.0.0.1:5173` (+ `localhost` twin) |
 | `EVAL_*_USERNAME` / `EVAL_*_PASSWORD` | Demo accounts for ADMIN, AUDITOR, TECHNICIAN | unset |
 | `LOGIN_THROTTLE_RATE` | Login attempts allowed per client IP | `30/min` |
+
+## Endpoints
+
+| Method & path | Who |
+|---|---|
+| `GET /health/` | anyone (readiness, no auth) |
+| `POST /api/auth/login/` · `POST /api/auth/logout/` · `GET /api/auth/me/` | anyone / logged in |
+| `GET /api/warehouse/` · `GET /api/locations/{code}/` · `GET /api/shuttle/` · `GET /api/movements/` | all roles |
+| `POST /api/operations/load/` · `POST /api/operations/unload/` | admin, technician |
+| `GET /api/dashboard/` | admin, auditor |
+| `GET/POST /api/users/` · `PATCH /api/users/{id}/` · `POST /api/users/{id}/set-password/` | admin |
+
+Authenticated calls send `Authorization: Token <key>`. Every error has the shape `{"code", "detail", "fields"}`. 400 = invalid request, 409 = the warehouse's state conflicts (occupied, empty, changed, duplicate in stock), 401/403 = not logged in / wrong role.
+
+## Tests
+
+```bash
+python manage.py test        # 132 tests
+```
+Covers every database constraint (attacked directly, bypassing Python validation), the permission matrix, validation, simulated races (409, never 500), stale-screen unload, history day boundaries (India time), seed idempotence and determinism, the reset locks, CORS normalisation and production settings.
+
+| Date | Database | Result |
+|---|---|---|
+| 1 Dec 2026 | SQLite (Python 3.12.10, Windows 11) | **132 passed** |
+| 28 Nov 2026 | PostgreSQL 18 (Neon) | Full suite: 127/131. The 4 failures were test assumptions (Postgres enforces `varchar` length; `reset_demo` correctly refuses in production mode). After fixing the tests, those tests plus the race/compare-and-set/username-rule tests were re-run on Postgres: **16/16 passed** |
+
+## Local vs deployed differences
+
+| | Local / evaluation | Hosted (Render + Neon) |
+|---|---|---|
+| Database | SQLite file at `SQLITE_PATH` | PostgreSQL 18 (Neon, Singapore) via `DATABASE_URL` |
+| Mode | `DATABASE_URL` unset → no secret key needed, no HTTPS redirect | `DATABASE_URL` set → production: `DJANGO_SECRET_KEY` required, HTTPS redirect (except `/health/`), HSTS, secure cookies |
+| Server | `runserver` | `gunicorn` (2 workers). Start runs `migrate` + `seed_demo` (both idempotent). See `render.yaml` |
+| Static files (Django admin) | served by `runserver` | `collectstatic` at build + WhiteNoise |
+| Hosts / CORS | `127.0.0.1,localhost` / the evaluator's `{ui_url}` | Render hostname trusted automatically / `https://palletledger-web.vercel.app` |
+| Demo passwords | from the evaluator's `EVAL_*` | set as secret env vars on Render (never in Git) |
+| Availability | always on | free plan sleeps after ~15 min idle (cold start up to ~1 min) |
+| Login rate limit | 30/min per IP | 30/min per IP per worker |
 
 ## Scaffolding attribution
 
